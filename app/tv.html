@@ -1,0 +1,145 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Quiz: TV screen</title>
+<meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><link rel="stylesheet" href="/base.css">
+<style>
+:root{font-size:min(1vw,1.778vh)}
+body{overflow:hidden;cursor:default}
+#s{height:100vh;display:flex;flex-direction:column;padding:3rem 3.4rem 2.4rem;gap:2rem;position:relative}
+#lights{position:fixed;left:0;right:0;top:0;height:2.71rem;background:url(/lights.svg) top center/100vw 100% no-repeat;display:none}
+[data-theme=christmas] #lights{display:block}
+[data-theme=christmas] .snow::before{content:"";position:absolute;left:0;right:0;top:-.5rem;height:1.6rem;background:url(/snowcap.svg) 0 0/100% 100% no-repeat;pointer-events:none}
+.grow{flex:1;min-height:0}.ell{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* lobby */
+.lobby{display:grid;grid-template-columns:34rem minmax(0,1fr);gap:3.75rem;align-items:center}
+.qr{background:#fff;border-radius:2rem;padding:1.6rem;width:34rem;position:relative}.qr svg{display:block;width:100%;height:auto}
+.panel{background:var(--night2);border-radius:2rem;padding:3.1rem 3.3rem;position:relative}
+.lobby h1{font-size:4.4rem;line-height:1.1;margin-bottom:1.7rem;overflow-wrap:anywhere}.lobby p{font-size:2.1rem;line-height:1.5;color:var(--mute)}.lobby p b{color:var(--paper)}
+.join{display:flex;flex-wrap:wrap;gap:1.2rem;margin-top:2.5rem}
+.chip{display:flex;align-items:center;gap:1rem;border-radius:1.4rem;padding:1.1rem 1.8rem;font-size:2.1rem;font-weight:700;color:var(--ink);max-width:100%}
+.chip.off{background:var(--night2)!important;color:var(--mute);box-shadow:inset 0 0 0 .2rem var(--line)}
+/* board */
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:1.6rem}
+.col{display:flex;flex-direction:column;gap:1rem;min-height:0}
+.cat{position:relative;background:var(--cat);color:var(--catink);border-radius:1.4rem;min-height:5.8rem;display:flex;align-items:center;justify-content:center;text-align:center;padding:.6rem 1rem;font:700 1.9rem/1.2 Unbounded;overflow-wrap:anywhere}
+.cell{flex:1;min-height:0}.tile{position:absolute;inset:0;border-radius:1.4rem;color:var(--ink);display:flex;align-items:center;justify-content:center;font:700 2.9rem Unbounded}
+.tile.used{background:var(--night)!important;box-shadow:inset 0 0 0 .16rem var(--line);gap:.8rem}
+.tile i{width:1.8rem;height:1.8rem;border-radius:50%}
+/* scores */
+.scores{display:flex;gap:1.4rem;position:relative;z-index:2}
+.sc{flex:1;min-width:0;height:4.6rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:0 1.6rem;border-radius:1.2rem;background:var(--night2);border-left:1rem solid var(--tc);font-size:1.8rem;font-weight:600}
+.sc b{font:700 2rem Unbounded;font-variant-numeric:tabular-nums}
+/* question */
+.top{display:flex;justify-content:space-between;align-items:center;font:700 2.1rem/2.6rem Unbounded;position:relative;z-index:2}
+.top span:first-child{color:var(--sun)}
+.qw{display:flex}
+.q{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;gap:4rem;background:var(--card);color:var(--ink);border-radius:2.4rem;padding:2rem 4.4rem}
+.q .txt{font-weight:700;line-height:1.22;text-align:center;text-wrap:balance;overflow-wrap:anywhere;max-height:100%}
+.q img{max-width:50%;max-height:100%;border-radius:1.2rem;object-fit:contain;min-width:0}
+.eq{display:flex;align-items:flex-end;gap:.7rem;height:11rem;flex:none}.eq i{width:1.6rem;height:100%;border-radius:.8rem;background:var(--no);transform-origin:bottom;transform:scaleY(.12);transition:transform .3s}
+.eq i:nth-child(2){background:#ffc93c}.eq i:nth-child(3){background:var(--yes)}.eq i:nth-child(4){background:#a78bfa}.eq i:nth-child(5){background:#4cb8ff}
+.eq.on i{animation:eq .9s ease-in-out infinite alternate}.eq i:nth-child(2){animation-delay:-.5s!important}.eq i:nth-child(3){animation-delay:-.2s!important}.eq i:nth-child(4){animation-delay:-.7s!important}.eq i:nth-child(5){animation-delay:-.35s!important}
+@keyframes eq{from{transform:scaleY(.15)}to{transform:scaleY(1)}}
+.stage{height:15.6rem;margin-top:3.4rem;display:flex;gap:1.6rem;align-items:stretch}.pic .stage{height:9rem;margin-top:2.6rem}
+.hint{flex:1;position:relative;display:flex;align-items:center;justify-content:center;border-radius:2rem;background:var(--night2);color:var(--mute);font-size:2.4rem;font-weight:600}
+.hint.go{background:var(--yes);color:var(--ink);font:800 4rem Unbounded}
+.turn{flex:1;min-width:0;position:relative;overflow:hidden;border-radius:2rem;background:color-mix(in srgb,var(--tc) 55%,var(--night));color:var(--ink);display:flex;align-items:center;justify-content:space-between;padding:0 3.4rem;gap:2rem;animation:in .28s cubic-bezier(.2,1.5,.5,1)}
+@keyframes in{from{transform:scale(.93)}}
+.turn .bar{position:absolute;inset:0;background:var(--tc);transform-origin:left}
+.turn>*:not(.bar){position:relative}.turn .nm{font:800 4.2rem/1.1 Unbounded;min-width:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.turn .num{font:800 9.4rem/1 Unbounded;font-variant-numeric:tabular-nums}.pic .turn .num{font-size:6rem}.turn.late .num{font-size:4rem;text-align:right}
+.next{width:23rem;position:relative;background:var(--night2);border-radius:2rem;padding:0 2.1rem;display:flex;flex-direction:column;gap:.9rem;justify-content:center}.next>span{color:var(--mute);font-size:1.6rem;font-weight:600}
+.next div{display:flex;align-items:center;gap:1rem;font-size:1.9rem;font-weight:700}.next i{width:1.6rem;height:1.6rem;border-radius:50%;flex:none}.pic .next{gap:.2rem}.pic .next div:nth-of-type(n+3){display:none}
+/* answer */
+.ans{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:1.8rem;padding-top:.2rem;text-align:center;position:relative;z-index:2}
+.ans.party{padding-bottom:9rem}.classic .ans{justify-content:center;padding-bottom:0}
+.ans .small{font-size:2.1rem;line-height:1.35;background:var(--night2);border-radius:1.4rem;padding:.8rem 2.1rem;max-width:100%}
+.ans .card{position:relative;background:var(--card);color:var(--ink);border-radius:2.4rem;padding:2.5rem 5rem;max-width:100%;min-width:46.6rem;display:flex;gap:3rem;align-items:center;justify-content:center}
+.ans .card img{max-height:22rem;max-width:34rem;border-radius:1.2rem}.ans .card .disp{line-height:1.2;overflow-wrap:anywhere}
+.party .card{padding:2rem 4rem}.party .card img{max-height:14.5rem}
+.win{display:flex;gap:1.6rem;flex-wrap:wrap;justify-content:center}.win .chip{font-size:2.6rem;padding:1.1rem 2.4rem}
+#cast{position:absolute;inset:0;pointer-events:none}#cast>div{position:absolute;bottom:8.1rem;z-index:1}
+/* results */
+.res{display:flex;align-items:flex-end;justify-content:center;gap:2.4rem;margin-bottom:-2.4rem}
+.pod{flex:1;max-width:30rem;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.7rem;height:100%}
+.pod .n{font-size:2.2rem;font-weight:700;text-align:center;max-width:100%;background:var(--night2);border-radius:1rem;padding:.3rem 1.4rem}
+.pod .b{width:100%;background:var(--tc);color:var(--ink);border-radius:1.6rem 1.6rem 0 0;padding-top:1.7rem;text-align:center;font:800 4.1rem/1.1 Unbounded;animation:up .9s cubic-bezier(.2,.9,.3,1) backwards;transform-origin:bottom}
+@keyframes up{from{transform:scaleY(0)}}
+.res1 h1{text-align:center;font-size:4.2rem;line-height:1.2}
+#full{position:fixed;left:50%;top:8px;transform:translateX(-50%);box-shadow:0 4px 20px rgba(0,0,0,.5);background:var(--paper);color:var(--ink);padding:14px 22px;border-radius:14px;font-size:18px;font-weight:700;z-index:5}
+#link{position:fixed;left:0;right:0;bottom:0;background:var(--no);color:var(--ink);text-align:center;font-size:1.8rem;font-weight:700;padding:1rem;z-index:6}
+</style></head><body><div id="scene"></div><div id="falling"></div><div id="lights"></div><div id="s"></div>
+<button id="full">Full screen</button><div id="link" hidden>The quiz program isn't running on the Mac</div>
+<script src="/qrcode.js"></script><script src="/art.js"></script><script src="/common.js"></script><script>
+let S, sig = '';
+const T = id => S.teams.find(t => t.id === id) || {name: '', color: '#ccc'};
+const chip = (t, x = '') => `<div class="chip" style="background:${t.color}"><span class="ell">${esc(t.name)}</span>${x}</div>`;
+const scoreBar = () => S.teams.length ? `<div class="scores">${S.teams.map(t => `<div class="sc" style="--tc:${t.color}"><span class="ell">${esc(t.name)}</span><b>${t.score}</b></div>`).join('')}</div>` : '';
+const img = c => c.media && c.media.kind === 'image' ? `<img src="/media/${encodeURIComponent(c.media.file)}" alt="">` : '';
+function lobby() {
+  const u = S.urls[0]; let qr = '';
+  if (u) { const q = qrcode(0, 'M'); q.addData(u); q.make(); qr = `<div class="behind">${peeker(2, '3.1rem', '2.1rem', '8.9rem', '7.6rem')}${peeker(4, '20.8rem', '2.1rem', '8.9rem', '7.6rem')}<div class="qr">${q.createSvgTag({cellSize: 8, margin: 8, scalable: true})}</div></div>`; }
+  return `<div class="lobby grow">${qr || '<div></div>'}<div class="behind">${peeker(1, '4.7rem', '1.9rem', '7.8rem', '6.7rem')}${peeker(3, '75%', '1.9rem', '7.8rem', '6.7rem')}<div class="panel"><h1>${esc(S.title)}</h1>
+   <p>${u ? `One phone per team. Join the same Wi&#8209;Fi, scan the code or open <b>${esc(u.replace('http://', ''))}</b>` : 'Connect this Mac to Wi&#8209;Fi to show the code.'}</p>
+   <div class="join">${S.teams.map(t => t.online ? chip(t) : `<div class="chip off"><span class="ell">${esc(t.name)}</span></div>`).join('')}</div></div></div></div>`;
+}
+/* keep the longest word of a category on one line */
+const catSize = n => Math.min(1.9, ((93 - 1.6 * (S.board.length - 1)) / S.board.length - 2.2) / (Math.max(...n.split(/\s+/).map(w => w.length)) * .82)).toFixed(2);
+function board() {
+  let n = 0;
+  return `<div class="board grow">${S.board.map((c, i) => `<div class="col"><div class="cat snow" style="font-size:${catSize(c.name)}rem"><span>${esc(c.name)}</span></div>${c.tiles.map((t, r) =>
+    `<div class="cell behind">${!t.used && r && c.tiles.length < 8 && (r + i) % 2 ? peeker(n++, ['8%', '74%'][(r + i * 2 + n) % 2], '.9rem', '3.5rem', '3.1rem') : ''}<div class="tile ${t.used ? 'used' : ''}" style="background:var(--c${i % 8})">${t.used ? t.winners.map(w => `<i style="background:${T(w).color}"></i>`).join('') : t.points}</div></div>`).join('')}</div>`).join('')}</div>${scoreBar()}`;
+}
+function quest() {
+  const c = S.current, act = c.active && T(c.active), next = c.queue.filter(q => !c.out.includes(q.team) && q.team !== c.active);
+  const music = c.media && ['audio', 'spotify'].includes(c.media.kind);
+  const stage = act ? `<div class="turn" style="--tc:${act.color}"><div class="bar"></div><div class="nm">${esc(act.name)}</div><div class="num"></div></div>
+     ${next.length ? `<div class="next"><span>Next in line</span>${next.map(q => `<div><i style="background:${T(q.team).color}"></i><span class="ell">${esc(T(q.team).name)}</span></div>`).join('')}</div>` : ''}`
+    : `<div class="hint ${c.open ? 'go' : ''}">${c.open ? 'Tap your button!' : 'Buttons are locked'}</div>`;
+  return `<div class="top"><span>${esc(c.category)}</span><span>${c.n > 1 ? `Round ${c.n} &nbsp; ` : ''}${c.points}</span></div>
+   <div class="qw grow behind">${peeker(4, '62%', '1.9rem', '7.8rem', '5.6rem')}<div class="q snow">${music ? `<div class="eq ${c.playing ? 'on' : ''}"><i></i><i></i><i></i><i></i><i></i></div>` : ''}${img(c)}<div class="txt fit" data-max="5.2">${esc(c.question)}</div></div></div>
+   <div class="stage behind">${[[1, '6.8rem'], [2, '50%'], [6, '80%']].map(([i, x]) => img(c) ? peeker(i, x, '1.5rem', '5.8rem', '4.8rem') : peeker(i, x, '1.9rem', '7.8rem', '6.7rem')).join('')}${stage}</div>${scoreBar()}`;
+}
+const CROWD = [[2.1, 12.5, 0, 0], [14.8, 9.9, 2, .2], [25.5, 11.5, 4, .4], [37.5, 10.4, 5, .1], [49, 12.2, 1, .5], [62, 9.9, 6, .3], [72.7, 11.5, 3, .15], [84.9, 12.5, 7, .45]];
+const crowd = () => cast().length ? `<div id="cast" aria-hidden="true">${CROWD.map(([x, z, i, d]) => `<div style="left:${x}%"><div class="hop" style="animation-delay:-${d}s">${creature(i, 'bloom', z + 'rem')}</div></div>`).join('')}</div>` : '';
+function answer() {
+  const c = S.current, party = c.winners.length > 0;
+  return `${party ? crowd() : ''}<div class="top"><span>${esc(c.category)}</span><span>${c.points}</span></div>
+  <div class="ans grow ${party ? 'party' : ''}"><div class="small">${esc(c.question)}</div><div class="card snow">${img(c)}<div class="disp fit" data-max="6.8">${esc(c.answer || 'No answer was written')}</div></div>
+  <div class="win">${party ? c.winners.map(w => chip(T(w), `<span>+${c.split ? c.split[w] : c.share}</span>`)).join('') : '<div class="chip off">Nobody gets the points</div>'}</div></div>${scoreBar()}`;
+}
+function results() {
+  const r = [...S.teams].sort((a, b) => b.score - a.score), hi = Math.max(1, ...r.map(t => t.score)), best = r.filter(t => t.score === r[0].score);
+  const h = !r.length ? 'No teams yet' : r[0].score <= 0 ? 'Results' : best.length > 1 ? "It's a tie!" : `Winner: ${esc(r[0].name)}`;
+  return `<div class="res1"><h1>${h}</h1></div><div class="res grow">${r.map((t, i) => `<div class="pod"><div class="hop" style="animation-delay:-${i * .2}s">${creature(i, 'bloom', i ? '6.8rem' : '7.8rem')}</div><div class="n ell">${esc(t.name)}</div><div class="b" style="--tc:${t.color};height:${17 + 41 * Math.max(0, t.score) / hi}%;animation-delay:${(r.length - i - 1) * .45}s">${t.score}</div></div>`).join('')}</div>`;
+}
+function fit() {
+  document.querySelectorAll('.fit').forEach(e => {
+    const box = e.closest('.q,.ans'); let z = +e.dataset.max; const cs = getComputedStyle(box), room = box.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+    do { e.style.fontSize = z + 'rem'; z -= .25; } while (z > 1.6 && (box.scrollHeight > box.clientHeight + 2 || e.offsetHeight > room + 2 || e.scrollWidth > e.clientWidth + 2));
+  });
+}
+function draw(force) {
+  const k = JSON.stringify([S, 0], (n, v) => n === 'left' || n === 'v' || (S.screen !== 'lobby' && (n === 'online' || n === 'taken')) ? undefined : v);
+  if (k === sig && !force) return;
+  sig = k;
+  setTheme(S.theme || 'christmas');
+  const c = S.current, won = S.screen === 'results' ? S.teams.some(t => t.score > 0) : S.screen === 'answer' && c.winners.length > 0;
+  falling(won, won ? 40 : 45);
+  $('#s').className = `${S.theme} ${S.screen === 'question' && img(c) ? 'pic' : ''}`;
+  $('#s').innerHTML = ({lobby, board, question: quest, answer, results}[S.screen] || board)();
+  fit(); tick();
+}
+function tick() {
+  const t = $('.turn'); if (!t) return;
+  const l = secondsLeft() ?? 0;
+  $('.num', t).textContent = l > 0 ? Math.ceil(l) : "Time's up"; t.classList.toggle('late', l <= 0);
+  $('.bar', t).style.transform = `scaleX(${Math.min(1, l / S.timer)})`;
+}
+(function loop() { tick(); requestAnimationFrame(loop); })();
+live('tv', '', s => { S = s; draw(); }, ok => $('#link').hidden = ok);
+const full = () => (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement);
+$('#full').onclick = full; addEventListener('keydown', e => { if (e.key === 'f') full(); });
+const fs = () => { $('#full').hidden = !!(document.fullscreenElement || document.webkitFullscreenElement); };
+document.addEventListener('fullscreenchange', fs); document.addEventListener('webkitfullscreenchange', fs);
+addEventListener('resize', () => S && draw(true)); document.fonts.ready.then(() => S && draw(true));
+document.addEventListener('load', e => e.target.tagName === 'IMG' && fit(), true);
+</script></body></html>

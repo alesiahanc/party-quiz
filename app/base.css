@@ -1,0 +1,38 @@
+@font-face{font-family:'Unbounded';src:url(/unbounded-latin.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Unbounded';src:url(/unbounded-latin-ext.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:'Unbounded';src:url(/unbounded-cyrillic.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+@font-face{font-family:'Onest';src:url(/onest-latin.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Onest';src:url(/onest-latin-ext.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0100-0130,U+0132-0151,U+0154-02BA,U+1E00-1E9F,U+20A0-20AB,U+20AD-20C0}
+@font-face{font-family:'Onest';src:url(/onest-cyrillic.woff2) format('woff2');font-weight:100 900;font-display:swap;unicode-range:U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116}
+
+:root,[data-theme=classic]{--night:#14192e;--night2:#1f2744;--line:#39436b;--ink:#171a2b;--paper:#f6f3ea;--mute:#a9b2d3;--scene:none;
+--yes:#2fd1ae;--no:#ff7a6b;--sun:#fde68a;--cat:#fde68a;--catink:#171a2b;--card:#f6f3ea;--ans:#bfdbfe;
+--c0:#fbcfe8;--c1:#bfdbfe;--c2:#bbf7d0;--c3:#fed7aa;--c4:#ddd6fe;--c5:#a5f3e4;--c6:#fecaca;--c7:#e9e5a8}
+[data-theme=christmas]{--night:#10283a;--night2:#17384b;--line:#5f8b9c;--ink:#14253a;--paper:#f7f4ec;--mute:#cfe1e9;--scene:url(/christmas-scene.svg);
+--sun:#ffd27a;--cat:#b3263e;--catink:#fff9f0;--card:#f7f4ec;--ans:#cfebdd;
+--c0:#ffdad3;--c1:#cfebdd;--c2:#ffe6ae;--c3:#d3e5f8;--c4:#e6dcf5;--c5:#f7f4ec;--c6:#f9d3de;--c7:#dfe9b8}
+[data-theme=meadow]{--night:#33204a;--night2:#432a56;--line:#8d6a98;--ink:#2b1b3d;--paper:#fff3e4;--mute:#e9d3e0;--scene:url(/meadow-scene.svg);
+--sun:#ffc24b;--cat:#ffc24b;--catink:#2b1b3d;--card:#fff3e4;--ans:#fbd5ce;
+--c0:#fff3e4;--c1:#fbd5ce;--c2:#ffe1a8;--c3:#e5d5ef;--c4:#d9e6c8;--c5:#f8c9d8;--c6:#cfe3ea;--c7:#ffcfb0}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:var(--night);color:var(--paper);font-family:Onest,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;border:0}
+button:disabled{cursor:default;opacity:.4}
+:focus-visible{outline:3px solid var(--sun);outline-offset:2px}
+h1,h2,h3,.disp{font-family:Unbounded,Onest,sans-serif;font-weight:700;text-wrap:balance}
+[hidden]{display:none!important}
+/* scenery, falling snow, petals and stars */
+#scene{position:fixed;inset:0;z-index:-2;background:var(--night) var(--scene) center bottom/cover no-repeat}
+#falling{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#falling i{position:absolute;top:0;animation:fall linear infinite}
+@keyframes fall{from{transform:translateY(-8vh) rotate(0)}to{transform:translateY(108vh) rotate(300deg)}}
+/* creatures: .pk hides behind the thing next to it and pops up, .hop celebrates */
+.cr{position:relative;flex:none}.cr svg{display:block;width:100%;height:100%;overflow:visible}
+.behind{position:relative;isolation:isolate}.behind>*{z-index:1}
+.pk{position:absolute;z-index:0!important;pointer-events:none;transition:transform .45s cubic-bezier(.3,1.5,.5,1)}
+.pk.up{transform:translateY(calc(var(--u)*-1)) rotate(var(--r,0deg))}
+.hop{animation:hop .9s ease-in-out infinite}
+@keyframes hop{0%,100%{transform:translateY(0)}45%{transform:translateY(-14%)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#falling{display:none}}

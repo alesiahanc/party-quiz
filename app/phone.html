@@ -1,0 +1,111 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Quiz</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#14192e"><link rel="icon" href="data:,"><link rel="stylesheet" href="/base.css">
+<style>
+body{display:flex;flex-direction:column;min-height:100dvh;height:100dvh;overflow:hidden;padding:max(18px,env(safe-area-inset-top)) 18px max(26px,env(safe-area-inset-bottom));
+ -webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:52px;background:var(--night2);border-radius:16px;padding:0 18px;font-weight:600}
+header:empty{display:none}
+header .t{display:flex;gap:10px;align-items:center;min-width:0}header .t span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:20px}
+.dot{width:16px;height:16px;border-radius:50%;flex:none}.score{font:700 22px Unbounded;font-variant-numeric:tabular-nums}
+main{flex:1;min-height:0;display:flex;flex-direction:column}
+.pick{overflow:auto;margin:0 -18px;padding:18px 18px 20px}
+.intro{background:var(--night2);border-radius:22px;padding:22px 22px 24px;margin-bottom:20px}
+.pick h1{font-size:26px;line-height:1.25;margin-bottom:12px}.pick p{color:var(--mute);font-size:17px;line-height:1.45}
+.pick .behind{margin-top:42px;flex:none}.classic.pick .behind{margin-top:14px}
+.team{position:relative;width:100%;min-height:78px;padding:14px 20px;border-radius:18px;color:var(--ink);font-size:21px;font-weight:700;text-align:left;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.team:disabled{opacity:1;filter:saturate(.45) brightness(.72)}.team small{font-weight:600;font-size:15px}
+.zone{flex:1;min-height:0;display:flex;margin-top:96px}.won .zone,.classic .zone{margin-top:24px}.won .pk{display:none}
+@media(max-height:640px){.zone{margin-top:84px}}
+#buzz{position:relative;flex:1;min-width:0;border-radius:36px;color:var(--ink);background:var(--tc);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;
+ padding:20px;text-align:center;touch-action:none;box-shadow:0 12px 0 color-mix(in srgb,var(--tc) 62%,#000)}
+#buzz.down{transform:translateY(9px);box-shadow:0 3px 0 color-mix(in srgb,var(--tc) 62%,#000)}
+#buzz b{font:800 clamp(34px,16.4vw,72px)/1.1 Unbounded;overflow-wrap:anywhere}#buzz span{font-size:20px;font-weight:600;line-height:1.35}
+#buzz.idle,#buzz.won{background:var(--night2);color:var(--mute);box-shadow:inset 0 0 0 2px var(--line)}#buzz.idle b{font-size:clamp(26px,8vw,40px);color:var(--paper)}
+#buzz.won{justify-content:flex-start;padding-top:min(88px,11vh);overflow:hidden}#buzz.won b{font-size:44px;color:var(--paper)}#buzz.won span{font-size:22px;color:var(--paper)}
+#buzz.turn b{font-size:clamp(90px,34vw,170px);font-variant-numeric:tabular-nums}
+#buzz.open{animation:p 1.1s ease-in-out infinite}@keyframes p{50%{filter:brightness(1.1)}}
+#cheer{position:absolute;left:0;right:0;bottom:min(90px,11vh);height:250px;pointer-events:none}#cheer>div{position:absolute}@media(max-height:640px){#cheer{bottom:22px;transform:scale(.8);transform-origin:bottom}#buzz.won{padding-top:44px}}
+footer{display:flex;justify-content:center;padding-top:22px}footer:empty{display:none}footer button{background:var(--night2);border-radius:12px;color:var(--mute);padding:12px 18px;font-size:15px;font-weight:600}
+#err{position:fixed;left:18px;right:18px;bottom:24px;background:var(--no);color:var(--ink);padding:14px 18px;border-radius:14px;font-weight:600;z-index:8}
+#link{position:fixed;inset:0;background:color-mix(in srgb,var(--night) 94%,transparent);display:flex;align-items:center;justify-content:center;text-align:center;font-size:20px;line-height:1.5;padding:40px;z-index:9}
+</style></head><body>
+<div id="scene"></div><div id="falling"></div>
+<header id="head"></header><main id="main"></main><footer id="foot"></footer>
+<div id="err" hidden></div><div id="link" hidden>Reconnecting&hellip;<br>Check that you're on the same Wi&#8209;Fi as the quiz.</div>
+<script src="/nosleep.js"></script><script src="/art.js"></script><script src="/common.js"></script><script>
+let token;
+try { token = localStorage.quizToken; } catch (e) {}
+if (!token) {
+  token = [...crypto.getRandomValues(new Uint8Array(12))].map(x => x.toString(16).padStart(2, '0')).join('');
+  try { localStorage.quizToken = token; } catch (e) {}
+}
+let S, awake, sent = null, errT;
+const stayAwake = () => { try { awake = awake || new NoSleep(); if (!awake.isEnabled) Promise.resolve(awake.enable()).catch(() => {}); } catch (e) {} };
+const oops = m => { $('#err').textContent = m; $('#err').hidden = false; clearTimeout(errT); errT = setTimeout(() => $('#err').hidden = true, 4500); };
+const reopen = live('phone', token, s => { S = s; draw(); }, ok => $('#link').hidden = ok);
+const join = async id => { try { await post('/api/join', {token, team: id}); reopen(); } catch (e) { oops(e.message); } };
+setInterval(() => { if (S && S.me && !document.hidden) post('/api/ping', {token}).catch(() => {}); }, 4000);
+
+function status(me) {
+  const c = S.current;
+  if (S.screen === 'results') {
+    const ranks = S.teams.map(t => t.score), r = ranks.filter(x => x > me.score).length + 1;
+    return r === 1 && me.score > 0 ? ['won', 'You won!', plural(me.score, 'point')] : ['idle', `Place ${r}`, plural(me.score, 'point')];
+  }
+  if (S.screen === 'answer') { const got = c && c.split && c.split[me.id]; return got ? ['won', `+${got}`, 'Answer is on the TV'] : ['idle', 'Answer is on the TV', '']; }
+  if (!c || S.screen !== 'question') return ['idle', "You're in!", 'Wait for the next question. Your answer button will appear right here.'];
+  if (c.out.includes(me.id)) return ['idle', 'Not this time', 'You can tap again if the host starts a new round.'];
+  if (c.active === me.id) return ['turn', '', 'Your turn, answer now!'];
+  const pos = c.queue.filter(q => !c.out.includes(q.team)).findIndex(q => q.team === me.id);
+  if (pos > 0) return ['idle', pos === 1 ? "You're next" : `${pos} teams before you`, 'Have your answer ready.'];
+  if (!c.open) return ['idle', 'Wait for it', `${c.category}, ${c.points}`];
+  if (sent === c.round) return ['idle', 'Sent', ''];
+  return ['open', 'TAP!', 'when you know the answer'];
+}
+let built = '';
+function draw() {
+  setTheme(S.theme || 'christmas');
+  const me = S.teams.find(t => t.id === S.me), main = $('#main');
+  if (!me) {
+    falling(false, 16);
+    $('#head').innerHTML = ''; $('#foot').innerHTML = ''; main.className = 'pick ' + theme;
+    const html = `<div class="intro"><h1>${esc(S.title)}</h1><p>${S.teams.length ? 'Which team is this phone for? One phone per team.' : 'The host is still adding teams. They will show up here.'}</p></div>` +
+      S.teams.map((t, i) => `<div class="behind">${peeker([2, 1, 4, 3, 5, 0, 6, 7][i % 8], ['6%', '74%', '18%', '64%'][i % 4], '15px', '54px', '48px')}<button class="team" data-id="${t.id}" style="background:${t.color}" ${t.online ? 'disabled' : ''}><span>${esc(t.name)}</span>${t.online ? '<small>has a phone</small>' : ''}</button></div>`).join('');
+    if (built === html) return;
+    main.innerHTML = built = html;
+    main.querySelectorAll('button').forEach(b => b.onclick = () => { stayAwake(); join(b.dataset.id); });
+    return;
+  }
+  $('#head').innerHTML = `<div class="t"><span class="dot" style="background:${me.color}"></span><span>${esc(me.name)}</span></div><span class="score">${me.score}</span>`;
+  const [cls, big, small] = status(me);
+  main.className = `${theme} ${cls === 'won' ? 'won' : ''}`;
+  if (built !== 'buzz' + theme) {
+    built = 'buzz' + theme;
+    main.innerHTML = `<div class="zone behind">${peeker(0, '20px', '27px', '108px', '93px')}${peeker(6, '58%', '27px', '108px', '93px')}${peeker(5, '34%', '27px', '108px', '93px')}<button id="buzz"><b></b><span></span><div id="cheer" aria-hidden="true"></div></button></div>`;
+    const b = $('#buzz'), up = () => b.classList.remove('down');
+    b.addEventListener('pointerdown', e => { e.preventDefault(); b.classList.add('down'); tap(); });
+    b.addEventListener('click', stayAwake);
+    b.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') tap(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(x => b.addEventListener(x, up));
+  }
+  const b = $('#buzz');
+  falling(cls === 'won', cls === 'won' ? 22 : 16);
+  const ch = cls === 'won' ? 'won' : ''; if ($('#cheer').dataset.on !== ch) { $('#cheer').dataset.on = ch; $('#cheer').innerHTML = ch && cast().length ? `<div style="left:2%;top:0"><div class="hop" style="animation-delay:-.3s">${creature(1, 'bloom', '130px')}</div></div><div style="right:2%;top:0"><div class="hop" style="animation-delay:-.5s">${creature(3, 'bloom', '130px')}</div></div><div style="left:calc(50% - 85px);top:60px"><div class="hop">${creature(0, 'bloom', '170px')}</div></div>` : ''; }
+  b.className = cls + (b.classList.contains('down') ? ' down' : ''); b.style.setProperty('--tc', me.color);
+  $('b', b).textContent = cls === 'turn' ? Math.ceil(secondsLeft() ?? 0) : big; $('span', b).textContent = small;
+  $('#foot').innerHTML = S.screen === 'lobby' ? '<button>Switch team</button>' : '';
+  const sw = $('#foot button'); if (sw) sw.onclick = () => join(null);
+}
+async function tap() {
+  const c = S && S.current, me = S && S.teams.find(t => t.id === S.me);
+  if (!me || status(me)[0] !== 'open') return;
+  sent = c.round; const r = c.round;
+  const p = post('/api/buzz', {token, round: r});
+  draw();
+  try { await p; } catch (e) { if (sent === r) sent = null; oops("Your tap didn't get through. Tap again!"); draw(); }
+}
+setInterval(() => { const b = $('#buzz.turn b'); if (b) b.textContent = Math.ceil(secondsLeft() ?? 0); }, 100);
+document.addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('gesturestart', e => e.preventDefault());
+</script></body></html>

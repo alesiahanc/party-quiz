@@ -1,0 +1,35 @@
+QUIZ: QUICK GUIDE
+
+BEFORE THE PARTY
+1. Double-click "Start Quiz.command". The host page opens in your browser.
+   If macOS asks whether Python may accept incoming connections, choose Allow.
+   Without that the phones can't connect.
+2. In "Teams & questions": add teams and upload your questions (CSV or JSON).
+   questions.csv in this folder is the demo quiz. Copy it and change the rows.
+   Columns: category, points, question, answer, media, start
+   (media and start may stay empty)
+
+MUSIC
+- Spotify: paste the song link in "media" (Share > Copy Song Link).
+  The Spotify app must be installed on this Mac and signed in.
+  The first time, macOS asks if Terminal may control Spotify: choose OK.
+- Own files: put song.mp3 in the "media" folder and write song.mp3 in "media".
+- "start" is the second the song starts from, for example 45.
+
+TV (HDMI)
+1. System Settings > Displays: use the TV as an EXTENDED display, not a mirror.
+   With a mirror, guests see your answers.
+2. System Settings > Sound > Output: choose the TV.
+3. Click "Open TV window", drag it to the TV, click "Full screen".
+4. Turn on a Focus (Do Not Disturb), so song names and messages don't pop up.
+
+PHONES
+- Same Wi-Fi as the Mac. Scan the code on the TV, choose a team. One per team.
+- If a phone locks, just unlock it: it returns to its team by itself.
+  For the evening: Settings > Display & Brightness > Auto-Lock > 5 minutes.
+
+KEYS DURING A QUESTION
+O open or lock buttons   C correct   W wrong, next team
+R reset queue, new round   P play or pause music   B back to the board
+
+The game saves itself after every click. If anything closes, start it again.

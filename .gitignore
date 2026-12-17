@@ -1,0 +1,9 @@
+# the saved game: teams, scores, questions edited in the app
+data/
+
+# your own music and pictures stay on your Mac; only the demo tunes are shared
+media/*
+!media/demo-*.mp3
+
+__pycache__/
+.DS_Store

@@ -16,6 +16,23 @@ MUSIC
 - Own files: put song.mp3 in the "media" folder and write song.mp3 in "media".
 - "start" is the second the song starts from, for example 45.
 
+PICTURE HINTS (several pictures for one question)
+- Write the pictures in "media" separated by |, for example
+  hint1.jpg | hint2.jpg | hint3.jpg
+- The TV shows the first one. If nobody gets it, press "Next picture" (key N):
+  the next picture appears and every team can tap again, also the ones that
+  answered wrong before.
+
+CLIP WITH THE ANSWER (optional)
+- Put a video in the "media" folder (mp4, mov, m4v or webm) and write its name
+  in the "clip" column, for example answer1.mp4. Or paste a YouTube link
+  (YouTube needs internet; some videos are blocked outside YouTube, the host
+  page warns you about those). "clip_start" is the second it starts from;
+  a YouTube link with ?t=90 works too.
+- When you show the answer, the clip plays on the TV by itself.
+  Pause, replay or hide it from the host page (key V = play / pause).
+- If the TV shows "Click here for sound", click once anywhere in the TV window.
+
 TV (HDMI)
 1. System Settings > Displays: use the TV as an EXTENDED display, not a mirror.
    With a mirror, guests see your answers.
@@ -31,5 +48,6 @@ PHONES
 KEYS DURING A QUESTION
 O open or lock buttons   C correct   W wrong, next team
 R reset queue, new round   P play or pause music   B back to the board
+V play or pause the answer clip   N next picture hint
 
 The game saves itself after every click. If anything closes, start it again.

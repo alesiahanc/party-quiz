@@ -8,7 +8,7 @@ import copy, csv, io, json, mimetypes, os, re, secrets, shutil, socket, subproce
 import sys, threading, time, webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse, parse_qs, unquote
-import urllib.request
+import urllib.request, urllib.error
 
 APP = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(APP)
@@ -18,6 +18,7 @@ SAVE = os.environ.get("QUIZ_SAVE") or os.path.join(DATA, "game.json")
 SAMPLE = os.path.join(ROOT, "questions.csv")
 COLORS = ["#ff7a6b", "#ffc93c", "#2fd1ae", "#a78bfa", "#4cb8ff", "#ff8fcb", "#b6e04b", "#ff9f45"]
 AUDIO = (".mp3", ".m4a", ".wav", ".aac", ".ogg", ".flac")
+VIDEO = (".mp4", ".m4v", ".mov", ".webm")
 IMAGE = (".jpg", ".jpeg", ".png", ".gif", ".webp", ".heic")
 THEMES = {"christmas": "Christmas quiz", "meadow": "Quiz night", "classic": "Quiz night"}     # name -> default title
 IS_MAC = sys.platform == "darwin"
@@ -72,6 +73,9 @@ def load():
             if base["settings"]["theme"] not in THEMES:
                 base["settings"]["theme"] = "christmas"
             G = base
+            for q in G["questions"]:
+                q.setdefault("clip", "")
+                q.setdefault("clip_start", 0)
             for t, team in d.get("phones", {}).items():
                 phones[t] = {"team": team, "streams": 0, "seen": 0}
             c = G["current"]
@@ -107,7 +111,8 @@ def say(text):
 ALIASES = {"category": "category", "topic": "category", "theme": "category",
            "points": "points", "price": "points", "value": "points", "score": "points",
            "question": "question", "answer": "answer", "media": "media", "music": "media",
-           "file": "media", "image": "media", "spotify": "media", "start": "start", "start_seconds": "start"}
+           "file": "media", "image": "media", "spotify": "media", "start": "start", "start_seconds": "start",
+           "clip": "clip", "answer_clip": "clip", "video": "clip", "clip_start": "clip_start"}
 
 
 def decode(raw):
@@ -133,9 +138,10 @@ def clean_question(r):
             return int(n) if n == int(n) else n
         except ValueError:
             raise Oops("%s must be a number (got \u201c%s\u201d)" % (name, v))
-    q = {k: str(r.get(k) or "").strip() for k in ("category", "question", "answer", "media")}
+    q = {k: str(r.get(k) or "").strip() for k in ("category", "question", "answer", "media", "clip")}
     q["points"] = num(r.get("points"), "points")
     q["start"] = num(r.get("start"), "start", 0)
+    q["clip_start"] = num(r.get("clip_start"), "clip start", 0)
     for k in ("category", "question"):
         if not q[k]:
             raise Oops("%s is empty" % k)
@@ -157,10 +163,14 @@ def parse_questions(raw):
             raise Oops("The JSON should be a list of questions.")
         first = 1
     else:
-        head = text.splitlines()[0]
+        lines = text.splitlines()
+        # Numbers and Pages can put the table's name above the column names: skip it
+        skip = next((i for i, l in enumerate(lines[:5]) if re.search(r"(?i)\b(category|question)\b", l)
+                     and any(ch in l for ch in ",;\t")), 0)
+        head = lines[skip]
         delim = max(",;\t", key=head.count)
-        rows = list(csv.DictReader(io.StringIO(text), delimiter=delim))
-        first = 2
+        rows = list(csv.DictReader(io.StringIO("\n".join(lines[skip:])), delimiter=delim))
+        first = 2 + skip
     good, bad = [], []
     for i, r in enumerate(rows):
         n = {}
@@ -184,16 +194,86 @@ def parse_questions(raw):
 def to_csv():
     out = io.StringIO()
     w = csv.writer(out)
-    cols = ["category", "points", "question", "answer", "media", "start"]
+    cols = ["category", "points", "question", "answer", "media", "start", "clip", "clip_start"]
     w.writerow(cols)
     for q in G["questions"]:
-        w.writerow([q[c] if not (c == "start" and not q[c]) else "" for c in cols])
+        w.writerow([q.get(c) if q.get(c) or c not in ("start", "clip_start") else "" for c in cols])
     return ("\ufeff" + out.getvalue()).encode("utf-8")
 
 
 def spotify_uri(s):
     m = re.search(r"(?:open\.spotify\.com/(?:intl-[a-z-]+/)?track/|spotify:track:)([A-Za-z0-9]{22})", s)
     return "spotify:track:" + m.group(1) if m else None
+
+
+YT_LINK = re.compile(r"(?:youtube\.com/(?:watch\?(?:[^#]*&)?v=|shorts/|embed/|live/)|youtu\.be/)([A-Za-z0-9_-]{11})")
+yt_known = {}      # video id -> "ok", "blocked", "gone" or "unknown" (no internet)
+
+
+def youtube_link(s):
+    """Video id and start second of a YouTube link, or None."""
+    m = YT_LINK.search(s or "")
+    if not m:
+        return None
+    t = re.search(r"[?&#](?:t|start)=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?(?:&|$)", s)
+    start = sum(int(x or 0) * k for x, k in zip(t.groups(), (3600, 60, 1))) if t else 0
+    return m.group(1), start
+
+
+def youtube_check(vid):
+    """Ask YouTube once, in the background, whether the video may play outside youtube.com."""
+    if vid in yt_known:
+        return yt_known[vid]
+    yt_known[vid] = None
+
+    def run():
+        url = "https://www.youtube.com/oembed?format=json&url=https%3A//www.youtube.com/watch%3Fv%3D" + vid
+        try:
+            urllib.request.urlopen(url, timeout=8).read()
+            r = "ok"
+        except urllib.error.HTTPError as e:
+            r = {401: "blocked", 403: "blocked", 404: "gone", 400: "gone"}.get(e.code, "unknown")
+        except Exception:
+            r = "unknown"
+        with lock:
+            yt_known[vid] = r
+            bump(False)
+    threading.Thread(target=run, daemon=True).start()
+    return None
+
+
+def media_file(name):
+    """A file name from the media folder; "song" finds song.mp3 when the extension was left out."""
+    name = os.path.basename(name.strip())
+    if not name or os.path.isfile(os.path.join(MEDIA, name)) or os.path.splitext(name)[1]:
+        return name
+    try:
+        same = [f for f in os.listdir(MEDIA) if os.path.splitext(f)[0] == name]
+    except OSError:
+        same = []
+    return same[0] if len(same) == 1 else name
+
+
+def clip_info(q):
+    """The clip played on the TV when the answer is shown: a video file from the media folder or a YouTube link."""
+    name = os.path.basename(q.get("clip", ""))
+    if not name:
+        return None
+    yt = youtube_link(q["clip"])
+    if yt:
+        why = {"blocked": "The owner of this YouTube video doesn't let it play outside YouTube. Try another upload of it, or download the clip.",
+               "gone": "This YouTube video is private, deleted or the link is wrong."}.get(youtube_check(yt[0]))
+        if why:
+            return {"kind": "missing", "why": why}
+        return {"kind": "clip", "youtube": yt[0], "linkstart": yt[1], "file": ""}
+    name = media_file(q["clip"])
+    if "://" in q["clip"]:
+        return {"kind": "missing", "why": "Use a video file from the media folder or a YouTube link for the clip"}
+    if not os.path.isfile(os.path.join(MEDIA, name)):
+        return {"kind": "missing", "why": "\u201c%s\u201d isn't in the media folder" % name}
+    if os.path.splitext(name)[1].lower() not in VIDEO + AUDIO:
+        return {"kind": "missing", "why": "Use a video file (mp4, mov, m4v or webm) for the clip"}
+    return {"kind": "clip", "file": name}
 
 
 def media_info(q):
@@ -204,7 +284,15 @@ def media_info(q):
         return {"kind": "spotify"}
     if "spotify" in m.lower():
         return {"kind": "missing", "why": "This Spotify link isn't a link to a song"}
-    name = os.path.basename(m)
+    if "|" in m:          # picture hints: first.jpg | second.jpg | third.jpg, shown one after another
+        files = [media_file(x) for x in m.split("|") if x.strip()]
+        for f in files:
+            if not os.path.isfile(os.path.join(MEDIA, f)):
+                return {"kind": "missing", "why": "\u201c%s\u201d isn't in the media folder" % f}
+            if os.path.splitext(f)[1].lower() not in IMAGE:
+                return {"kind": "missing", "why": "With | only pictures can be used (\u201c%s\u201d isn't one)" % f}
+        return {"kind": "images", "files": files} if len(files) > 1 else {"kind": "image", "file": files[0]}
+    name = media_file(m)
     ext = os.path.splitext(name)[1].lower()
     if not os.path.isfile(os.path.join(MEDIA, name)):
         return {"kind": "missing", "why": "\u201c%s\u201d isn't in the media folder" % name}
@@ -342,7 +430,7 @@ def host(a, d):
     """Every host button ends up here. Returns an optional reply."""
     global G
     reply = {}
-    no_undo = {"undo", "media", "release", "open", "timer"}
+    no_undo = {"undo", "media", "clip", "clip_error", "release", "open", "timer"}
     before = copy.deepcopy(G)
     c = G["current"]
 
@@ -375,11 +463,24 @@ def host(a, d):
         G["screen"] = "answer" if d["id"] in G["used"] else "question"
 
     # --- during a question
+    elif a == "stage":            # next picture hint: everyone may tap again
+        c = need_question()
+        m = media_info(question(c["qid"])) or {}
+        if G["screen"] != "question" or m.get("kind") != "images":
+            raise Oops("This question has no more pictures.")
+        if c.get("stage", 0) >= len(m["files"]) - 1:
+            raise Oops("This was the last picture.")
+        c["stage"] = c.get("stage", 0) + 1
+        c["n"] = c.get("n", 1) + 1
+        new_round(c, True)
+        c["shown"] = True
     elif a == "open":
         c = need_question()
         if G["screen"] != "question":
             raise Oops("This question is already answered.")
         c["open"] = bool(d.get("open", True))
+        if c["open"]:
+            c["shown"] = True             # a picture appears together with the buttons, so nobody sees it early
     elif a == "wrong":
         c = need_question()
         t = active(c)
@@ -425,13 +526,44 @@ def host(a, d):
     elif a == "reset":
         c = need_question()
         G["used"].pop(c["qid"], None)
+        if G["screen"] == "answer":       # "Play this question again": start over from the first picture
+            c["stage"], c["n"] = 0, 1
+        else:                             # "Reset queue" mid-question: same picture, next round
+            c["n"] = c.get("n", 1) + 1
         G["screen"] = "question"
-        c["n"] = c.get("n", 1) + 1
         new_round(c, True)
+        c.update(clip_playing=False, clip_hidden=False)
     elif a == "timer":
         c = need_question()
         if active(c):
             start_timer(c)
+    elif a == "clip":
+        c = need_question()
+        if G["screen"] != "answer":
+            raise Oops("The clip plays once the answer is shown.")
+        info = clip_info(question(c["qid"])) or {}
+        if info.get("kind") != "clip":
+            raise Oops(info.get("why", "This question has no clip."))
+        do = d["do"]
+        if do in ("play", "restart"):
+            if do == "restart" or not c.get("clip_seek"):
+                c["clip_seek"] = c.get("clip_seek", 0) + 1
+            c["clip_playing"] = True
+        elif do in ("pause", "ended"):
+            c["clip_playing"] = False
+        elif do == "hide":
+            c["clip_playing"], c["clip_hidden"] = False, True
+        elif do == "show":
+            c["clip_hidden"] = False
+    elif a == "clip_error":       # the TV couldn't play a YouTube clip
+        c = G["current"]
+        if c:
+            c["clip_playing"] = False
+        say({101: "The owner of this YouTube video doesn't let it play outside YouTube. Try another upload of it, or download the clip.",
+             150: "The owner of this YouTube video doesn't let it play outside YouTube. Try another upload of it, or download the clip.",
+             100: "This YouTube video is private or deleted.",
+             153: "YouTube refused to play inside the quiz (error 153). Tell Claude about it."}.get(d.get("code")) or (str(d["code"])[:120] if isinstance(d.get("code"), str)
+                                  else "The TV couldn't play the YouTube clip (error %s)." % d.get("code")))
     elif a == "media":
         c = need_question()
         q = question(c["qid"])
@@ -556,6 +688,9 @@ def finish(c, winners):
     u = G["used"][c["qid"]] = {"points": question(c["qid"])["points"]}
     set_split(u, equal_split(u["points"], winners))
     G["screen"] = "answer"
+    info = clip_info(question(c["qid"])) or {}
+    if info.get("kind") == "clip":          # the clip starts as soon as the answer is shown
+        c.update(clip_playing=True, clip_hidden=False, clip_seek=c.get("clip_seek", 0) + 1)
 
 
 # ---------- what each screen is allowed to see ----------
@@ -602,16 +737,32 @@ def view(role, token=None):
         cur["question"] = q["question"]
         cur["playing"] = c.get("playing", False)
         cur["media"] = m if role == "host" or not m or m["kind"] != "missing" else None
+        if m and m["kind"] == "images":
+            k = min(c.get("stage", 0), len(m["files"]) - 1)
+            cur["media"] = {"kind": "image", "file": m["files"][k], "stage": k + 1, "stages": len(m["files"]),
+                            "all": m["files"][:k + 1] if G["screen"] == "answer" else None}
+        if (role == "tv" and cur["media"] and cur["media"]["kind"] == "image" and G["screen"] == "question"
+                and not c.get("shown") and not c["open"] and not c["queue"]):
+            cur["media"] = {"kind": "hidden", "stage": cur["media"].get("stage"), "stages": cur["media"].get("stages")}     # until the host opens the buttons
+        if role == "host" and m and m["kind"] in ("image", "images"):
+            cur["shown"] = bool(c.get("shown") or c["open"] or c["queue"])
         if role == "tv" and m and m["kind"] == "audio":
             cur["media"] = {"kind": "audio"}       # a file name could give the song away
         if G["screen"] == "answer" or role == "host":
             cur["answer"] = q["answer"]
+        ci = clip_info(q)
+        if ci and ci["kind"] == "clip" and (G["screen"] == "answer" or role == "host"):
+            cur["clip"] = {"file": ci["file"], "youtube": ci.get("youtube", ""),
+                           "start": q.get("clip_start") or ci.get("linkstart", 0), "playing": c.get("clip_playing", False),
+                           "seek": c.get("clip_seek", 0), "hidden": c.get("clip_hidden", False)}
+        elif ci and role == "host":
+            cur["clip"] = ci
         u = G["used"].get(q["id"])
         cur["winners"] = u["winners"] if u else []
         cur["split"] = split_of(u) if u else {}
         cur["rest"] = neat(u["points"] - sum(cur["split"].values())) if u else 0
     if role == "host":
-        out["questions"] = [dict(x, info=media_info(x)) for x in G["questions"]]
+        out["questions"] = [dict(x, info=media_info(x), clipinfo=clip_info(x)) for x in G["questions"]]
         out["undo"] = len(undo_stack)
         out["notice"] = notice
         if cur:
@@ -687,18 +838,34 @@ class Handler(BaseHTTPRequestHandler):
             ctype = "font/woff2"
         if ctype.startswith("text/") or ctype.endswith("javascript"):
             ctype += "; charset=utf-8"
-        with open(full, "rb") as f:
-            data = f.read()
+        n = os.path.getsize(full)
+        a, b, code, extra = 0, n - 1, 200, {"Accept-Ranges": "bytes"}
         m = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range") or "")
-        if m and (m.group(1) or m.group(2)) and data:      # Safari plays audio only with ranges
-            n = len(data)
+        if m and (m.group(1) or m.group(2)) and n:      # Safari plays audio and video only with ranges
             a = int(m.group(1)) if m.group(1) else max(0, n - int(m.group(2)))
             b = min(int(m.group(2)), n - 1) if m.group(1) and m.group(2) else n - 1
             if a > b:
                 return self.send(416, b"", ctype, {"Content-Range": "bytes */%d" % n})
-            return self.send(206, data[a:b + 1], ctype,
-                             {"Content-Range": "bytes %d-%d/%d" % (a, b, n), "Accept-Ranges": "bytes"})
-        self.send(200, data, ctype, {"Accept-Ranges": "bytes"})
+            code = 206
+            extra["Content-Range"] = "bytes %d-%d/%d" % (a, b, n)
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(b - a + 1))
+        self.send_header("Cache-Control", "no-store")
+        for k, v in extra.items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command == "HEAD":
+            return
+        with open(full, "rb") as f:          # in pieces, so a big video doesn't fill the memory
+            f.seek(a)
+            left = b - a + 1
+            while left > 0:
+                chunk = f.read(min(left, 1 << 20))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
 
     def stream(self, role, token):
         self.close_connection = True

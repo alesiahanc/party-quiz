@@ -1,5 +1,5 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Quiz: TV screen</title>
-<meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><link rel="stylesheet" href="/base.css">
+<meta name="referrer" content="strict-origin-when-cross-origin"><meta name="viewport" content="width=device-width"><link rel="icon" href="data:,"><link rel="stylesheet" href="/base.css">
 <style>
 :root{font-size:min(1vw,1.778vh)}
 body{overflow:hidden;cursor:default}
@@ -33,7 +33,8 @@ body{overflow:hidden;cursor:default}
 .qw{display:flex}
 .q{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;gap:4rem;background:var(--card);color:var(--ink);border-radius:2.4rem;padding:2rem 4.4rem}
 .q .txt{font-weight:700;line-height:1.22;text-align:center;text-wrap:balance;overflow-wrap:anywhere;max-height:100%}
-.q img{max-width:50%;max-height:100%;border-radius:1.2rem;object-fit:contain;min-width:0}
+.q img{max-width:50%;max-height:100%;border-radius:1.2rem;object-fit:contain;min-width:0}.phold{height:100%;aspect-ratio:3/2;max-width:64%;border-radius:1.2rem;background:var(--night2);display:grid;place-items:center;flex:none}.phold span{font:800 12rem Unbounded;color:var(--paper);opacity:.35}
+.pic .q{padding:1.6rem 3rem;gap:3rem}.pic .q img{max-width:64%;height:100%}.pic .q .txt{flex:1}
 .eq{display:flex;align-items:flex-end;gap:.7rem;height:11rem;flex:none}.eq i{width:1.6rem;height:100%;border-radius:.8rem;background:var(--no);transform-origin:bottom;transform:scaleY(.12);transition:transform .3s}
 .eq i:nth-child(2){background:#ffc93c}.eq i:nth-child(3){background:var(--yes)}.eq i:nth-child(4){background:#a78bfa}.eq i:nth-child(5){background:#4cb8ff}
 .eq.on i{animation:eq .9s ease-in-out infinite alternate}.eq i:nth-child(2){animation-delay:-.5s!important}.eq i:nth-child(3){animation-delay:-.2s!important}.eq i:nth-child(4){animation-delay:-.7s!important}.eq i:nth-child(5){animation-delay:-.35s!important}
@@ -53,8 +54,13 @@ body{overflow:hidden;cursor:default}
 .ans.party{padding-bottom:9rem}.classic .ans{justify-content:center;padding-bottom:0}
 .ans .small{font-size:2.1rem;line-height:1.35;background:var(--night2);border-radius:1.4rem;padding:.8rem 2.1rem;max-width:100%}
 .ans .card{position:relative;background:var(--card);color:var(--ink);border-radius:2.4rem;padding:2.5rem 5rem;max-width:100%;min-width:46.6rem;display:flex;gap:3rem;align-items:center;justify-content:center}
-.ans .card img{max-height:22rem;max-width:34rem;border-radius:1.2rem}.ans .card .disp{line-height:1.2;overflow-wrap:anywhere}
+.ans .card img{max-height:22rem;max-width:34rem;border-radius:1.2rem}.ans .card:has(.imgs){flex-direction:column;gap:1.4rem;padding:2rem 3rem}.imgs{display:flex;gap:1.4rem;min-height:0}.ans .imgs img{max-height:17rem;max-width:30rem;object-fit:contain}.ans .card .disp{line-height:1.2;overflow-wrap:anywhere}
 .party .card{padding:2rem 4rem}.party .card img{max-height:14.5rem}
+.ans.withclip{gap:1.2rem}.withclip .card{padding:1rem 3rem;min-width:0}.withclip .card img{display:none}
+.clipbox{flex:1;min-height:0;width:100%;border-radius:2rem;background:#000;position:relative}
+#clipyt{position:fixed;z-index:3;border-radius:2rem;overflow:hidden;background:#000;display:none}#clipyt iframe{width:100%;height:100%;border:0;display:block}
+#clipv{position:fixed;z-index:3;border-radius:2rem;background:#000;object-fit:contain;display:none}
+#clipsnd{position:fixed;z-index:4;display:none;background:var(--paper);color:var(--ink);font:700 1.8rem Onest;padding:1rem 1.8rem;border-radius:1.2rem;box-shadow:0 .4rem 2rem rgba(0,0,0,.5)}
 .win{display:flex;gap:1.6rem;flex-wrap:wrap;justify-content:center}.win .chip{font-size:2.6rem;padding:1.1rem 2.4rem}
 #cast{position:absolute;inset:0;pointer-events:none}#cast>div{position:absolute;bottom:8.1rem;z-index:1}
 /* results */
@@ -66,14 +72,15 @@ body{overflow:hidden;cursor:default}
 .res1 h1{text-align:center;font-size:4.2rem;line-height:1.2}
 #full{position:fixed;left:50%;top:8px;transform:translateX(-50%);box-shadow:0 4px 20px rgba(0,0,0,.5);background:var(--paper);color:var(--ink);padding:14px 22px;border-radius:14px;font-size:18px;font-weight:700;z-index:5}
 #link{position:fixed;left:0;right:0;bottom:0;background:var(--no);color:var(--ink);text-align:center;font-size:1.8rem;font-weight:700;padding:1rem;z-index:6}
-</style></head><body><div id="scene"></div><div id="falling"></div><div id="lights"></div><div id="s"></div>
+</style></head><body><div id="scene"></div><div id="falling"></div><div id="lights"></div><div id="s"></div><video id="clipv" playsinline preload="auto"></video><div id="clipyt"></div><button id="clipsnd">🔇 Click here for sound</button>
 <button id="full">Full screen</button><div id="link" hidden>The quiz program isn't running on the Mac</div>
 <script src="/qrcode.js"></script><script src="/art.js"></script><script src="/common.js"></script><script>
 let S, sig = '';
 const T = id => S.teams.find(t => t.id === id) || {name: '', color: '#ccc'};
 const chip = (t, x = '') => `<div class="chip" style="background:${t.color}"><span class="ell">${esc(t.name)}</span>${x}</div>`;
 const scoreBar = () => S.teams.length ? `<div class="scores">${S.teams.map(t => `<div class="sc" style="--tc:${t.color}"><span class="ell">${esc(t.name)}</span><b>${t.score}</b></div>`).join('')}</div>` : '';
-const img = c => c.media && c.media.kind === 'image' ? `<img src="/media/${encodeURIComponent(c.media.file)}" alt="">` : '';
+const img = c => { if (c.media && c.media.kind === 'hidden') return '<div class="phold" aria-label="The picture appears when the buttons open"><span>?</span></div>'; if (!c.media || c.media.kind !== 'image') return ''; const a = c.media.all || [c.media.file], h = a.map(f => `<img src="/media/${encodeURIComponent(f)}" alt="">`).join(''); return a.length > 1 ? `<div class="imgs">${h}</div>` : h; };
+const roundLabel = c => c.media && c.media.stages ? `Picture ${c.media.stage} of ${c.media.stages} &nbsp; ` : c.n > 1 ? `Round ${c.n} &nbsp; ` : '';
 function lobby() {
   const u = S.urls[0]; let qr = '';
   if (u) { const q = qrcode(0, 'M'); q.addData(u); q.make(); qr = `<div class="behind">${peeker(2, '3.1rem', '2.1rem', '8.9rem', '7.6rem')}${peeker(4, '20.8rem', '2.1rem', '8.9rem', '7.6rem')}<div class="qr">${q.createSvgTag({cellSize: 8, margin: 8, scalable: true})}</div></div>`; }
@@ -94,17 +101,17 @@ function quest() {
   const stage = act ? `<div class="turn" style="--tc:${act.color}"><div class="bar"></div><div class="nm">${esc(act.name)}</div><div class="num"></div></div>
      ${next.length ? `<div class="next"><span>Next in line</span>${next.map(q => `<div><i style="background:${T(q.team).color}"></i><span class="ell">${esc(T(q.team).name)}</span></div>`).join('')}</div>` : ''}`
     : `<div class="hint ${c.open ? 'go' : ''}">${c.open ? 'Tap your button!' : 'Buttons are locked'}</div>`;
-  return `<div class="top"><span>${esc(c.category)}</span><span>${c.n > 1 ? `Round ${c.n} &nbsp; ` : ''}${c.points}</span></div>
-   <div class="qw grow behind">${peeker(4, '62%', '1.9rem', '7.8rem', '5.6rem')}<div class="q snow">${music ? `<div class="eq ${c.playing ? 'on' : ''}"><i></i><i></i><i></i><i></i><i></i></div>` : ''}${img(c)}<div class="txt fit" data-max="5.2">${esc(c.question)}</div></div></div>
+  return `<div class="top"><span>${esc(c.category)}</span><span>${roundLabel(c)}${c.points}</span></div>
+   <div class="qw grow behind">${peeker(4, '62%', '1.9rem', '7.8rem', '5.6rem')}<div class="q snow">${music ? `<div class="eq ${c.playing ? 'on' : ''}"><i></i><i></i><i></i><i></i><i></i></div>` : ''}${img(c)}<div class="txt fit" data-max="${img(c) ? 4 : 5.2}">${esc(c.question)}</div></div></div>
    <div class="stage behind">${[[1, '6.8rem'], [2, '50%'], [6, '80%']].map(([i, x]) => img(c) ? peeker(i, x, '1.5rem', '5.8rem', '4.8rem') : peeker(i, x, '1.9rem', '7.8rem', '6.7rem')).join('')}${stage}</div>${scoreBar()}`;
 }
 const CROWD = [[2.1, 12.5, 0, 0], [14.8, 9.9, 2, .2], [25.5, 11.5, 4, .4], [37.5, 10.4, 5, .1], [49, 12.2, 1, .5], [62, 9.9, 6, .3], [72.7, 11.5, 3, .15], [84.9, 12.5, 7, .45]];
 const crowd = () => cast().length ? `<div id="cast" aria-hidden="true">${CROWD.map(([x, z, i, d]) => `<div style="left:${x}%"><div class="hop" style="animation-delay:-${d}s">${creature(i, 'bloom', z + 'rem')}</div></div>`).join('')}</div>` : '';
 function answer() {
-  const c = S.current, party = c.winners.length > 0;
+  const c = S.current, party = c.winners.length > 0, clip = c.clip && (c.clip.file || c.clip.youtube) && !c.clip.hidden;
   return `${party ? crowd() : ''}<div class="top"><span>${esc(c.category)}</span><span>${c.points}</span></div>
-  <div class="ans grow ${party ? 'party' : ''}"><div class="small">${esc(c.question)}</div><div class="card snow">${img(c)}<div class="disp fit" data-max="6.8">${esc(c.answer || 'No answer was written')}</div></div>
-  <div class="win">${party ? c.winners.map(w => chip(T(w), `<span>+${c.split ? c.split[w] : c.share}</span>`)).join('') : '<div class="chip off">Nobody gets the points</div>'}</div></div>${scoreBar()}`;
+  <div class="ans grow ${party ? 'party' : ''} ${clip ? 'withclip' : ''}">${clip ? '' : `<div class="small">${esc(c.question)}</div>`}<div class="card snow">${img(c)}<div class="disp fit" data-max="${clip ? 3.6 : 6.8}">${esc(c.answer || 'No answer was written')}</div></div>
+  ${clip ? '<div class="clipbox"></div>' : ''}<div class="win">${party ? c.winners.map(w => chip(T(w), `<span>+${c.split ? c.split[w] : c.share}</span>`)).join('') : '<div class="chip off">Nobody gets the points</div>'}</div></div>${scoreBar()}`;
 }
 function results() {
   const r = [...S.teams].sort((a, b) => b.score - a.score), hi = Math.max(1, ...r.map(t => t.score)), best = r.filter(t => t.score === r[0].score);
@@ -134,8 +141,71 @@ function tick() {
   $('.num', t).textContent = l > 0 ? Math.ceil(l) : "Time's up"; t.classList.toggle('late', l <= 0);
   $('.bar', t).style.transform = `scaleX(${Math.min(1, l / S.timer)})`;
 }
-(function loop() { tick(); requestAnimationFrame(loop); })();
-live('tv', '', s => { S = s; draw(); }, ok => $('#link').hidden = ok);
+/* ---- the clip: one video element that stays put, laid over the box on the answer screen ---- */
+const V = $('#clipv'), snd = $('#clipsnd');
+let clipKey = '', clipSeek = -1;
+/* YouTube clips play in YouTube's own player, loaded only when a question has one */
+const YB = $('#clipyt'); let ytApi = null, yt = null, ytReady = false, ytWant = null, ytMuted = false, ytSeek = -1, ytCheck = 0;
+const ytLoad = () => ytApi || (ytApi = new Promise(ok => {
+  window.onYouTubeIframeAPIReady = ok;
+  const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+  s.onerror = () => { ytApi = null; post('/api/host', {action: 'clip_error', code: 'YouTube could not be reached. Is the Mac online?'}).catch(() => {}); };
+  document.head.append(s);
+}));
+function ytStop() { if (yt) { try { yt.destroy(); } catch (e) {} } yt = null; ytReady = false; ytWant = null; ytMuted = false; YB.innerHTML = ''; }
+function ytOpen(cl, key) {
+  ytStop(); ytWant = cl; ytSeek = -1; YB.innerHTML = '<div id="ytp"></div>';
+  ytLoad().then(() => {
+    if (clipKey !== key) return;
+    yt = new YT.Player('ytp', {videoId: cl.youtube, width: '100%', height: '100%',
+      playerVars: {autoplay: 0, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0, origin: location.origin},
+      events: {
+        onReady: () => { ytReady = true; ytApply(); },
+        onStateChange: e => { if (e.data === 0) post('/api/host', {action: 'clip', do: 'ended'}).catch(() => {}); },
+        onError: e => post('/api/host', {action: 'clip_error', code: e.data}).catch(() => {})
+      }});
+  });
+}
+function ytApply() {
+  if (!yt || !ytReady || !ytWant) return;
+  const w = ytWant, st = yt.getPlayerState();
+  if (w.playing && !w.hidden) {
+    if (ytSeek !== w.seek) { ytSeek = w.seek; yt.seekTo(w.start || 0, true); }
+    if (st !== 1 && st !== 3) yt.playVideo();
+    clearTimeout(ytCheck);      // the browser may block sound until someone clicks in this window
+    ytCheck = setTimeout(() => { if (yt && ytWant && ytWant.playing && ![1, 3].includes(yt.getPlayerState())) { yt.mute(); ytMuted = true; yt.playVideo(); } }, 1800);
+  } else if (st === 1 || st === 3) yt.pauseVideo();
+}
+function clipSync() {
+  const c = S && S.screen === 'answer' && S.current, cl = c && c.clip, k = cl && (cl.file || cl.youtube) ? c.id + (cl.file || cl.youtube) : '';
+  if (!k) { if (clipKey) { V.pause(); V.removeAttribute('src'); V.load(); ytStop(); clipKey = ''; } return; }
+  if (cl.youtube) {
+    if (k !== clipKey) { clipKey = k; V.pause(); V.removeAttribute('src'); ytOpen(cl, k); }
+    ytWant = cl; ytApply(); return;
+  }
+  if (k !== clipKey) { ytStop(); clipKey = k; clipSeek = -1; V.src = '/media/' + encodeURIComponent(cl.file); V.muted = false; }
+  if (cl.playing && !cl.hidden) {
+    if (clipSeek !== cl.seek) { clipSeek = cl.seek; const go = () => { V.currentTime = cl.start || 0; }; V.readyState ? go() : V.addEventListener('loadedmetadata', go, {once: true}); }
+    if (V.paused) V.play().catch(e => { if (e.name !== 'NotAllowedError') return; V.muted = true; V.play().catch(() => {}); });
+  } else V.pause();
+}
+V.onended = () => post('/api/host', {action: 'clip', do: 'ended'}).catch(() => {});
+const unmute = () => {
+  if (V.muted) { V.muted = false; if (!V.paused) V.play().catch(() => {}); }
+  if (yt && ytMuted) { ytMuted = false; yt.unMute(); if (ytWant && ytWant.playing) yt.playVideo(); }
+};
+snd.onclick = unmute; addEventListener('pointerdown', unmute);
+function clipPlace() {
+  const box = $('.clipbox'), show = !!box && !!clipKey, isYt = !!ytWant, el = isYt ? YB : V;
+  V.style.display = show && !isYt ? 'block' : 'none'; YB.style.display = show && isYt ? 'block' : 'none';
+  snd.style.display = show && (isYt ? ytMuted : V.muted) ? 'block' : 'none';
+  if (!show) return;
+  const r = box.getBoundingClientRect();
+  Object.assign(el.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px'});
+  Object.assign(snd.style, {left: r.left + 24 + 'px', top: r.top + 24 + 'px'});
+}
+(function loop() { tick(); clipPlace(); requestAnimationFrame(loop); })();
+live('tv', '', s => { S = s; draw(); clipSync(); }, ok => $('#link').hidden = ok);
 const full = () => (document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen).call(document.documentElement);
 $('#full').onclick = full; addEventListener('keydown', e => { if (e.key === 'f') full(); });
 const fs = () => { $('#full').hidden = !!(document.fullscreenElement || document.webkitFullscreenElement); };

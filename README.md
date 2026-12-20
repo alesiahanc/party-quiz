@@ -19,6 +19,8 @@ It needs Python 3.8 or newer. If it's missing, the start file offers Apple's fre
 - **Buttons:** the first team to tap gets the turn and a timer. Mark the answer wrong and the turn passes to the next team in the queue. **Reset queue** starts a new round on the same question.
 - **Points:** give them to one team or split them between several, never more than the question is worth.
 - **Music:** a file from the `media` folder, or a Spotify song link played through the Spotify app on the Mac. The first tap pauses it.
+- **Picture hints:** up to three (or more) pictures per question, shown one after another. A picture appears only when the buttons open, and each new picture lets every team tap again.
+- **Answer clips:** a video file or a YouTube link that plays on the TV when the answer is shown.
 - **Themes:** Christmas, Meadow and Simple, switchable during the game.
 - **Autosave** after every click, and **Undo**.
 
@@ -27,11 +29,16 @@ It needs Python 3.8 or newer. If it's missing, the start file offers Apple's fre
 Edit them in the app, or upload a CSV or JSON file. `questions.csv` is a demo to copy:
 
 ```
-category,points,question,answer,media,start
-Music,300,Name this song,Song title,song.mp3,45
+category,points,question,answer,media,start,clip,clip_start
+Music,300,Name this song,Song title,song.mp3,45,,
+Films,200,Name the cartoon,The Snowman,hint1.jpg | hint2.jpg | hint3.jpg,,https://youtu.be/VIDEO_ID,30
 ```
 
-`media` is a file name from the `media` folder or a Spotify song link; `start` is the second the song starts from. Both can stay empty.
+- `media`: a file from the `media` folder, a Spotify song link, or several pictures separated by `|` for picture hints.
+- `start`: the second the song starts from.
+- `clip`: a video file from `media` or a YouTube link, played when the answer is shown; `clip_start` is the second it starts from.
+
+Only `category`, `points`, `question` and `answer` are needed. Commas or semicolons both work, and a title line that Numbers or Pages adds above the columns is skipped.
 
 More detail, with keyboard shortcuts: `How to play.txt`.
 

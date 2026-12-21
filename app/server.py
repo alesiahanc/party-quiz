@@ -257,7 +257,12 @@ def media_file(name):
 def clip_info(q):
     """The clip played on the TV when the answer is shown: a video file from the media folder or a YouTube link."""
     name = os.path.basename(q.get("clip", ""))
-    if not name:
+    if not name:          # soundtrack question: the video in "media" is shown with the answer
+        m = media_info(q) or {}
+        if m.get("kind") == "ytaudio":
+            return {"kind": "clip", "youtube": m["youtube"], "linkstart": m["linkstart"], "file": "", "auto": True}
+        if m.get("kind") == "audio" and m.get("video"):
+            return {"kind": "clip", "file": m["file"], "youtube": "", "auto": True}
         return None
     yt = youtube_link(q["clip"])
     if yt:
@@ -271,8 +276,11 @@ def clip_info(q):
         return {"kind": "missing", "why": "Use a video file from the media folder or a YouTube link for the clip"}
     if not os.path.isfile(os.path.join(MEDIA, name)):
         return {"kind": "missing", "why": "\u201c%s\u201d isn't in the media folder" % name}
-    if os.path.splitext(name)[1].lower() not in VIDEO + AUDIO:
-        return {"kind": "missing", "why": "Use a video file (mp4, mov, m4v or webm) for the clip"}
+    ext = os.path.splitext(name)[1].lower()
+    if ext in IMAGE:      # a picture shown with the answer, e.g. the full film poster
+        return {"kind": "clip", "file": "", "youtube": "", "image": name}
+    if ext not in VIDEO + AUDIO:
+        return {"kind": "missing", "why": "Use a video file (mp4, mov, m4v or webm), a picture or a YouTube link"}
     return {"kind": "clip", "file": name}
 
 
@@ -284,6 +292,13 @@ def media_info(q):
         return {"kind": "spotify"}
     if "spotify" in m.lower():
         return {"kind": "missing", "why": "This Spotify link isn't a link to a song"}
+    yt = youtube_link(m)
+    if yt:                # a YouTube video: only its sound plays during the question
+        why = {"blocked": "The owner of this YouTube video doesn't let it play outside YouTube. Try another upload of it, or download the clip.",
+               "gone": "This YouTube video is private, deleted or the link is wrong."}.get(youtube_check(yt[0]))
+        if why:
+            return {"kind": "missing", "why": why}
+        return {"kind": "ytaudio", "youtube": yt[0], "linkstart": yt[1]}
     if "|" in m:          # picture hints: first.jpg | second.jpg | third.jpg, shown one after another
         files = [media_file(x) for x in m.split("|") if x.strip()]
         for f in files:
@@ -298,6 +313,8 @@ def media_info(q):
         return {"kind": "missing", "why": "\u201c%s\u201d isn't in the media folder" % name}
     if ext in AUDIO:
         return {"kind": "audio", "file": name}
+    if ext in VIDEO:      # a video file: its sound plays during the question, the picture with the answer
+        return {"kind": "audio", "file": name, "video": True}
     if ext in IMAGE:
         return {"kind": "image", "file": name}
     return {"kind": "missing", "why": "This type of file isn't supported"}
@@ -527,7 +544,7 @@ def host(a, d):
         c = need_question()
         G["used"].pop(c["qid"], None)
         if G["screen"] == "answer":       # "Play this question again": start over from the first picture
-            c["stage"], c["n"] = 0, 1
+            c["stage"], c["n"], c["started"] = 0, 1, False
         else:                             # "Reset queue" mid-question: same picture, next round
             c["n"] = c.get("n", 1) + 1
         G["screen"] = "question"
@@ -558,7 +575,7 @@ def host(a, d):
     elif a == "clip_error":       # the TV couldn't play a YouTube clip
         c = G["current"]
         if c:
-            c["clip_playing"] = False
+            c["clip_playing"] = c["playing"] = False
         say({101: "The owner of this YouTube video doesn't let it play outside YouTube. Try another upload of it, or download the clip.",
              150: "The owner of this YouTube video doesn't let it play outside YouTube. Try another upload of it, or download the clip.",
              100: "This YouTube video is private or deleted.",
@@ -570,7 +587,7 @@ def host(a, d):
         info = media_info(q) or {}
         if info.get("kind") == "missing":
             raise Oops(info["why"])
-        if info.get("kind") not in ("audio", "spotify"):
+        if info.get("kind") not in ("audio", "spotify", "ytaudio"):
             raise Oops("This question has no music.")
         do = d["do"]
         if do == "pause":
@@ -737,6 +754,8 @@ def view(role, token=None):
         cur["question"] = q["question"]
         cur["playing"] = c.get("playing", False)
         cur["media"] = m if role == "host" or not m or m["kind"] != "missing" else None
+        if m and m["kind"] == "ytaudio":
+            cur["media"] = dict(m, start=q["start"] or m["linkstart"], seek=c.get("seek", 0), playing=c.get("playing", False))
         if m and m["kind"] == "images":
             k = min(c.get("stage", 0), len(m["files"]) - 1)
             cur["media"] = {"kind": "image", "file": m["files"][k], "stage": k + 1, "stages": len(m["files"]),
@@ -752,8 +771,8 @@ def view(role, token=None):
             cur["answer"] = q["answer"]
         ci = clip_info(q)
         if ci and ci["kind"] == "clip" and (G["screen"] == "answer" or role == "host"):
-            cur["clip"] = {"file": ci["file"], "youtube": ci.get("youtube", ""),
-                           "start": q.get("clip_start") or ci.get("linkstart", 0), "playing": c.get("clip_playing", False),
+            cur["clip"] = {"file": ci["file"], "youtube": ci.get("youtube", ""), "image": ci.get("image", ""), "auto": ci.get("auto", False),
+                           "start": (q.get("start") if ci.get("auto") else q.get("clip_start")) or ci.get("linkstart", 0), "playing": c.get("clip_playing", False),
                            "seek": c.get("clip_seek", 0), "hidden": c.get("clip_hidden", False)}
         elif ci and role == "host":
             cur["clip"] = ci

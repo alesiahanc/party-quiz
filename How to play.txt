@@ -16,6 +16,13 @@ MUSIC
 - Own files: put song.mp3 in the "media" folder and write song.mp3 in "media".
 - "start" is the second the song starts from, for example 45.
 
+SOUNDTRACK QUESTIONS (hear first, see with the answer)
+- Put a video in "media": a file from the media folder (mp4, mov, m4v, webm)
+  or a YouTube link. "start" is the second it starts from.
+- During the question only its sound plays (Play music / P, the first tap
+  pauses it). When you show the answer, the TV shows the same video with
+  picture from that same second.
+
 PICTURE HINTS (several pictures for one question)
 - Write the pictures in "media" separated by |, for example
   hint1.jpg | hint2.jpg | hint3.jpg
@@ -29,6 +36,8 @@ CLIP WITH THE ANSWER (optional)
   (YouTube needs internet; some videos are blocked outside YouTube, the host
   page warns you about those). "clip_start" is the second it starts from;
   a YouTube link with ?t=90 works too.
+- A picture works too (for example the full film poster): it is shown on the
+  TV with the answer, in place of the question's picture.
 - When you show the answer, the clip plays on the TV by itself.
   Pause, replay or hide it from the host page (key V = play / pause).
 - If the TV shows "Click here for sound", click once anywhere in the TV window.

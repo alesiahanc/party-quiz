@@ -20,7 +20,8 @@ It needs Python 3.8 or newer. If it's missing, the start file offers Apple's fre
 - **Points:** give them to one team or split them between several, never more than the question is worth.
 - **Music:** a file from the `media` folder, or a Spotify song link played through the Spotify app on the Mac. The first tap pauses it.
 - **Picture hints:** up to three (or more) pictures per question, shown one after another. A picture appears only when the buttons open, and each new picture lets every team tap again.
-- **Answer clips:** a video file or a YouTube link that plays on the TV when the answer is shown.
+- **Soundtracks:** put a video (file or YouTube link) in `media`. Only its sound plays during the question; with the answer, the TV shows the video from the same second.
+- **Answer clips and pictures:** a video, a YouTube link or a picture (for example the full film poster) shown on the TV with the answer.
 - **Themes:** Christmas, Meadow and Simple, switchable during the game.
 - **Autosave** after every click, and **Undo**.
 
@@ -36,7 +37,8 @@ Films,200,Name the cartoon,The Snowman,hint1.jpg | hint2.jpg | hint3.jpg,,https:
 
 - `media`: a file from the `media` folder, a Spotify song link, or several pictures separated by `|` for picture hints.
 - `start`: the second the song starts from.
-- `clip`: a video file from `media` or a YouTube link, played when the answer is shown; `clip_start` is the second it starts from.
+- `media` can also be a video file or a YouTube link: a soundtrack question, heard during the question and seen with the answer.
+- `clip`: a video, a picture or a YouTube link shown when the answer is shown; `clip_start` is the second a video starts from.
 
 Only `category`, `points`, `question` and `answer` are needed. Commas or semicolons both work, and a title line that Numbers or Pages adds above the columns is skipped.
 
@@ -52,5 +54,7 @@ More detail, with keyboard shortcuts: `How to play.txt`.
 | `app/phone.html` | Phone page |
 | `app/base.css`, `app/common.js` | Colours of each theme, live updates, animations |
 | `app/art.js`, `app/*.svg` | Creatures and scenery |
+
+Made with love by [@alesiahancdraws](https://www.instagram.com/alesiahancdraws/).
 
 The saved game goes into `data/` and is not part of the repo. Licences of the fonts and libraries used are in `app/LICENSES.txt`.

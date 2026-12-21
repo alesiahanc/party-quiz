@@ -57,6 +57,8 @@ body{overflow:hidden;cursor:default}
 .ans .card img{max-height:22rem;max-width:34rem;border-radius:1.2rem}.ans .card:has(.imgs){flex-direction:column;gap:1.4rem;padding:2rem 3rem}.imgs{display:flex;gap:1.4rem;min-height:0}.ans .imgs img{max-height:17rem;max-width:30rem;object-fit:contain}.ans .card .disp{line-height:1.2;overflow-wrap:anywhere}
 .party .card{padding:2rem 4rem}.party .card img{max-height:14.5rem}
 .ans.withclip{gap:1.2rem}.withclip .card{padding:1rem 3rem;min-width:0}.withclip .card img{display:none}
+.clipimg{background:none!important;display:flex;justify-content:center}.clipimg img{max-width:100%;max-height:100%;object-fit:contain;border-radius:1.6rem}
+.ans.withimg{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:3rem;row-gap:2rem;align-items:start;justify-items:center;padding-bottom:0;padding-top:1rem}.withimg .card{grid-column:2;align-self:end;max-width:100%}.withimg .win{grid-column:2;align-self:start}.withimg .clipimg{grid-column:1;grid-row:1/3;height:100%;max-width:56rem;width:auto}.withimg .clipimg img{height:100%;width:auto}
 .clipbox{flex:1;min-height:0;width:100%;border-radius:2rem;background:#000;position:relative}
 #clipyt{position:fixed;z-index:3;border-radius:2rem;overflow:hidden;background:#000;display:none}#clipyt iframe{width:100%;height:100%;border:0;display:block}
 #clipv{position:fixed;z-index:3;border-radius:2rem;background:#000;object-fit:contain;display:none}
@@ -64,7 +66,9 @@ body{overflow:hidden;cursor:default}
 .win{display:flex;gap:1.6rem;flex-wrap:wrap;justify-content:center}.win .chip{font-size:2.6rem;padding:1.1rem 2.4rem}
 #cast{position:absolute;inset:0;pointer-events:none}#cast>div{position:absolute;bottom:8.1rem;z-index:1}
 /* results */
-.res{display:flex;align-items:flex-end;justify-content:center;gap:2.4rem;margin-bottom:-2.4rem}
+.res{display:flex;align-items:flex-end;justify-content:center;gap:2.4rem}
+.credit{position:relative;z-index:2;align-self:center;display:flex;align-items:center;gap:1.4rem;background:var(--night2);border-radius:1.4rem;padding:.8rem 1.8rem .8rem .8rem;margin-top:-.8rem}
+.credit .cq{width:6.4rem;background:#fff;border-radius:.8rem;padding:.3rem}.credit .cq svg{display:block;width:100%;height:auto}.credit b{display:block;font-size:1.8rem}.credit span{font-size:1.5rem;color:var(--mute)}
 .pod{flex:1;max-width:30rem;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:.7rem;height:100%}
 .pod .n{font-size:2.2rem;font-weight:700;text-align:center;max-width:100%;background:var(--night2);border-radius:1rem;padding:.3rem 1.4rem}
 .pod .b{width:100%;background:var(--tc);color:var(--ink);border-radius:1.6rem 1.6rem 0 0;padding-top:1.7rem;text-align:center;font:800 4.1rem/1.1 Unbounded;animation:up .9s cubic-bezier(.2,.9,.3,1) backwards;transform-origin:bottom}
@@ -97,7 +101,7 @@ function board() {
 }
 function quest() {
   const c = S.current, act = c.active && T(c.active), next = c.queue.filter(q => !c.out.includes(q.team) && q.team !== c.active);
-  const music = c.media && ['audio', 'spotify'].includes(c.media.kind);
+  const music = c.media && ['audio', 'spotify', 'ytaudio'].includes(c.media.kind);
   const stage = act ? `<div class="turn" style="--tc:${act.color}"><div class="bar"></div><div class="nm">${esc(act.name)}</div><div class="num"></div></div>
      ${next.length ? `<div class="next"><span>Next in line</span>${next.map(q => `<div><i style="background:${T(q.team).color}"></i><span class="ell">${esc(T(q.team).name)}</span></div>`).join('')}</div>` : ''}`
     : `<div class="hint ${c.open ? 'go' : ''}">${c.open ? 'Tap your button!' : 'Buttons are locked'}</div>`;
@@ -108,15 +112,18 @@ function quest() {
 const CROWD = [[2.1, 12.5, 0, 0], [14.8, 9.9, 2, .2], [25.5, 11.5, 4, .4], [37.5, 10.4, 5, .1], [49, 12.2, 1, .5], [62, 9.9, 6, .3], [72.7, 11.5, 3, .15], [84.9, 12.5, 7, .45]];
 const crowd = () => cast().length ? `<div id="cast" aria-hidden="true">${CROWD.map(([x, z, i, d]) => `<div style="left:${x}%"><div class="hop" style="animation-delay:-${d}s">${creature(i, 'bloom', z + 'rem')}</div></div>`).join('')}</div>` : '';
 function answer() {
-  const c = S.current, party = c.winners.length > 0, clip = c.clip && (c.clip.file || c.clip.youtube) && !c.clip.hidden;
+  const c = S.current, party = c.winners.length > 0, clip = c.clip && (c.clip.file || c.clip.youtube || c.clip.image) && !c.clip.hidden;
   return `${party ? crowd() : ''}<div class="top"><span>${esc(c.category)}</span><span>${c.points}</span></div>
-  <div class="ans grow ${party ? 'party' : ''} ${clip ? 'withclip' : ''}">${clip ? '' : `<div class="small">${esc(c.question)}</div>`}<div class="card snow">${img(c)}<div class="disp fit" data-max="${clip ? 3.6 : 6.8}">${esc(c.answer || 'No answer was written')}</div></div>
-  ${clip ? '<div class="clipbox"></div>' : ''}<div class="win">${party ? c.winners.map(w => chip(T(w), `<span>+${c.split ? c.split[w] : c.share}</span>`)).join('') : '<div class="chip off">Nobody gets the points</div>'}</div></div>${scoreBar()}`;
+  <div class="ans grow ${party ? 'party' : ''} ${clip ? 'withclip' : ''} ${clip && c.clip.image ? 'withimg' : ''}">${clip ? '' : `<div class="small">${esc(c.question)}</div>`}<div class="card snow">${img(c)}<div class="disp fit" data-max="${clip ? 3.6 : 6.8}">${esc(c.answer || 'No answer was written')}</div></div>
+  ${clip ? c.clip.image ? `<div class="clipbox clipimg"><img src="/media/${encodeURIComponent(c.clip.image)}" alt=""></div>` : '<div class="clipbox"></div>' : ''}<div class="win">${party ? c.winners.map(w => chip(T(w), `<span>+${c.split ? c.split[w] : c.share}</span>`)).join('') : '<div class="chip off">Nobody gets the points</div>'}</div></div>${scoreBar()}`;
 }
+/* a small thank-you under the podium, with the creator's Instagram */
+const credit = () => { const q = qrcode(0, 'M'); q.addData('https://www.instagram.com/alesiahancdraws/'); q.make();
+  return `<div class="credit"><div class="cq">${q.createSvgTag({cellSize: 4, margin: 4, scalable: true})}</div><div><b>Liked the quiz? Follow the creator</b><span>@alesiahancdraws on Instagram</span></div></div>`; };
 function results() {
   const r = [...S.teams].sort((a, b) => b.score - a.score), hi = Math.max(1, ...r.map(t => t.score)), best = r.filter(t => t.score === r[0].score);
   const h = !r.length ? 'No teams yet' : r[0].score <= 0 ? 'Results' : best.length > 1 ? "It's a tie!" : `Winner: ${esc(r[0].name)}`;
-  return `<div class="res1"><h1>${h}</h1></div><div class="res grow">${r.map((t, i) => `<div class="pod"><div class="hop" style="animation-delay:-${i * .2}s">${creature(i, 'bloom', i ? '6.8rem' : '7.8rem')}</div><div class="n ell">${esc(t.name)}</div><div class="b" style="--tc:${t.color};height:${17 + 41 * Math.max(0, t.score) / hi}%;animation-delay:${(r.length - i - 1) * .45}s">${t.score}</div></div>`).join('')}</div>`;
+  return `<div class="res1"><h1>${h}</h1></div><div class="res grow">${r.map((t, i) => `<div class="pod"><div class="hop" style="animation-delay:-${i * .2}s">${creature(i, 'bloom', i ? '6.8rem' : '7.8rem')}</div><div class="n ell">${esc(t.name)}</div><div class="b" style="--tc:${t.color};height:${17 + 41 * Math.max(0, t.score) / hi}%;animation-delay:${(r.length - i - 1) * .45}s">${t.score}</div></div>`).join('')}</div>${credit()}`;
 }
 function fit() {
   document.querySelectorAll('.fit').forEach(e => {
@@ -153,15 +160,15 @@ const ytLoad = () => ytApi || (ytApi = new Promise(ok => {
   document.head.append(s);
 }));
 function ytStop() { if (yt) { try { yt.destroy(); } catch (e) {} } yt = null; ytReady = false; ytWant = null; ytMuted = false; YB.innerHTML = ''; }
-function ytOpen(cl, key) {
-  ytStop(); ytWant = cl; ytSeek = -1; YB.innerHTML = '<div id="ytp"></div>';
+function ytOpen(id, key) {
+  ytStop(); ytSeek = -1; YB.innerHTML = '<div id="ytp"></div>';
   ytLoad().then(() => {
     if (clipKey !== key) return;
-    yt = new YT.Player('ytp', {videoId: cl.youtube, width: '100%', height: '100%',
+    yt = new YT.Player('ytp', {videoId: id, width: '100%', height: '100%',
       playerVars: {autoplay: 0, controls: 0, rel: 0, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0, origin: location.origin},
       events: {
         onReady: () => { ytReady = true; ytApply(); },
-        onStateChange: e => { if (e.data === 0) post('/api/host', {action: 'clip', do: 'ended'}).catch(() => {}); },
+        onStateChange: e => { if (e.data === 0) post('/api/host', ytWant && ytWant.mode === 'q' ? {action: 'media', do: 'pause'} : {action: 'clip', do: 'ended'}).catch(() => {}); },
         onError: e => post('/api/host', {action: 'clip_error', code: e.data}).catch(() => {})
       }});
   });
@@ -169,23 +176,33 @@ function ytOpen(cl, key) {
 function ytApply() {
   if (!yt || !ytReady || !ytWant) return;
   const w = ytWant, st = yt.getPlayerState();
-  if (w.playing && !w.hidden) {
+  if (w.playing) {
     if (ytSeek !== w.seek) { ytSeek = w.seek; yt.seekTo(w.start || 0, true); }
     if (st !== 1 && st !== 3) yt.playVideo();
     clearTimeout(ytCheck);      // the browser may block sound until someone clicks in this window
     ytCheck = setTimeout(() => { if (yt && ytWant && ytWant.playing && ![1, 3].includes(yt.getPlayerState())) { yt.mute(); ytMuted = true; yt.playVideo(); } }, 1800);
   } else if (st === 1 || st === 3) yt.pauseVideo();
 }
+/* what should play: the answer clip (seen), or a soundtrack question's YouTube sound (heard, not seen).
+   The same video stays loaded from question to answer, so it only jumps back to the starting second. */
+let clipShow = false;
 function clipSync() {
-  const c = S && S.screen === 'answer' && S.current, cl = c && c.clip, k = cl && (cl.file || cl.youtube) ? c.id + (cl.file || cl.youtube) : '';
-  if (!k) { if (clipKey) { V.pause(); V.removeAttribute('src'); V.load(); ytStop(); clipKey = ''; } return; }
-  if (cl.youtube) {
-    if (k !== clipKey) { clipKey = k; V.pause(); V.removeAttribute('src'); ytOpen(cl, k); }
-    ytWant = cl; ytApply(); return;
+  const c = S && S.current; let w = null;
+  if (c && S.screen === 'answer' && c.clip && (c.clip.file || c.clip.youtube)) {
+    const cl = c.clip; w = {mode: 'a', yt: cl.youtube, file: cl.file, start: cl.start, playing: cl.playing && !cl.hidden, seek: 'a' + cl.seek, show: !cl.hidden};
+  } else if (c && S.screen === 'question' && c.media && c.media.kind === 'ytaudio') {
+    const m = c.media; w = {mode: 'q', yt: m.youtube, start: m.start, playing: m.playing, seek: 'q' + m.seek, show: false};
   }
-  if (k !== clipKey) { ytStop(); clipKey = k; clipSeek = -1; V.src = '/media/' + encodeURIComponent(cl.file); V.muted = false; }
-  if (cl.playing && !cl.hidden) {
-    if (clipSeek !== cl.seek) { clipSeek = cl.seek; const go = () => { V.currentTime = cl.start || 0; }; V.readyState ? go() : V.addEventListener('loadedmetadata', go, {once: true}); }
+  const k = w ? c.id + (w.yt || w.file) : '';
+  clipShow = !!w && w.show;
+  if (!k) { if (clipKey) { V.pause(); V.removeAttribute('src'); V.load(); ytStop(); clipKey = ''; } return; }
+  if (w.yt) {
+    if (k !== clipKey) { clipKey = k; V.pause(); V.removeAttribute('src'); ytOpen(w.yt, k); }
+    ytWant = w; ytApply(); return;
+  }
+  if (k !== clipKey) { ytStop(); clipKey = k; clipSeek = -1; V.src = '/media/' + encodeURIComponent(w.file); V.muted = false; }
+  if (w.playing) {
+    if (clipSeek !== w.seek) { clipSeek = w.seek; const go = () => { V.currentTime = w.start || 0; }; V.readyState ? go() : V.addEventListener('loadedmetadata', go, {once: true}); }
     if (V.paused) V.play().catch(e => { if (e.name !== 'NotAllowedError') return; V.muted = true; V.play().catch(() => {}); });
   } else V.pause();
 }
@@ -196,9 +213,14 @@ const unmute = () => {
 };
 snd.onclick = unmute; addEventListener('pointerdown', unmute);
 function clipPlace() {
-  const box = $('.clipbox'), show = !!box && !!clipKey, isYt = !!ytWant, el = isYt ? YB : V;
-  V.style.display = show && !isYt ? 'block' : 'none'; YB.style.display = show && isYt ? 'block' : 'none';
-  snd.style.display = show && (isYt ? ytMuted : V.muted) ? 'block' : 'none';
+  const box = $('.clipbox'), isYt = !!ytWant, el = isYt ? YB : V, show = !!box && !!clipKey && clipShow, heard = isYt && !!clipKey && !clipShow;
+  V.style.display = show && !isYt ? 'block' : 'none'; YB.style.display = (show && isYt) || heard ? 'block' : 'none';
+  snd.style.display = (show || heard) && (isYt ? ytMuted : V.muted) ? 'block' : 'none';
+  if (heard) {        // a soundtrack plays from a player kept out of sight
+    Object.assign(YB.style, {left: '-5000px', top: '0px', width: '480px', height: '270px'});
+    Object.assign(snd.style, {left: '3.4rem', top: '9rem'});
+    return;
+  }
   if (!show) return;
   const r = box.getBoundingClientRect();
   Object.assign(el.style, {left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px'});
